@@ -1,6 +1,7 @@
 /* Alliance : fonctionnement hors connexion (réseau d'abord, copie locale en secours) */
-const CACHE = 'alliance-v1';
-const SHELL = ['./', './index.html', './hero-couple.jpg', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon.svg'];
+const CACHE = 'alliance-v2';
+const SHELL = ['./', './index.html', './hero-couple.jpg', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon.svg',
+  './config.js', './vendor/supabase.js', './server.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

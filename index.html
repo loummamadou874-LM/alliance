@@ -3201,6 +3201,20 @@
   .install-os strong { display: block; font-size: 14px; margin-bottom: 4px; color: var(--ink); }
   .install-os ol { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; color: var(--ink); }
   [data-install][hidden] { display: none !important; }
+  /* ===== MODE SERVEUR (comptes réels) ===== */
+  #srvLoading { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(251,247,239,.88); font-weight: 600; color: var(--forest); }
+  html[data-theme="dark"] #srvLoading { background: rgba(15,22,19,.88); }
+  .srv-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--forest-pale); border-top-color: var(--forest); animation: srvspin .8s linear infinite; }
+  @keyframes srvspin { to { transform: rotate(360deg); } }
+  .my-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo-edit { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); width: 34px; height: 26px; border-radius: 13px; border: none; background: rgba(31,90,64,.88); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
+  .photo-edit:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .my-bio { margin: 6px 0 8px; line-height: 1.55; color: var(--ink); white-space: pre-line; font-size: 14.5px; }
+  .report-decision { display: block; margin-top: 6px; color: var(--forest) !important; font-weight: 600; }
+  .sheet-note.warn { color: var(--wine); }
+  .empty-state.small { padding: 14px 10px; }
+  .sheet-check input { flex-shrink: 0; }
+  .vis-help { margin: 10px 2px 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft); }
 </style>
 </head>
 <body>
@@ -8029,5 +8043,8 @@ goScreen(isStandalone() && readJSON(QUEST_KEY) ? 'app' : 'landing');
 refreshInstallUi();
 initLang();
 </script>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="server.js"></script>
 </body>
 </html>

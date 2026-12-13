@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Alliance — Modération</title>
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<style>
+  :root { --forest:#1f5a40; --forest-pale:#e6efe9; --gold:#b8893a; --cream:#fbf7ef; --ink:#1f2421; --soft:#5d6661; --line:#e2dccf; --red:#a3262e; --red-pale:#f8e6e7; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--cream); color:var(--ink); }
+  header { background:var(--forest); color:#fff; padding:14px 20px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header .who { font-size:13px; opacity:.85; }
+  main { max-width:980px; margin:0 auto; padding:18px 16px 60px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:12px; }
+  .login { max-width:380px; margin:60px auto; }
+  label { display:block; font-weight:600; font-size:13px; margin:10px 0 4px; }
+  input, textarea, select { width:100%; font:inherit; padding:10px 12px; border:1.5px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); }
+  textarea { resize:vertical; }
+  button { font:inherit; font-weight:600; border-radius:10px; border:1.5px solid var(--forest); background:var(--forest); color:#fff; padding:8px 14px; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--forest); }
+  button.danger { background:var(--red); border-color:var(--red); }
+  button:disabled { opacity:.5; cursor:default; }
+  header button { background:transparent; border-color:#fff; }
+  .tabs { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+  .tabs button { background:#fff; color:var(--forest); }
+  .tabs button[aria-selected="true"] { background:var(--forest); color:#fff; }
+  .badge { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:99px; background:var(--forest-pale); color:var(--forest); }
+  .badge.recu { background:#fdf1d8; color:#7a5310; }
+  .badge.en_cours { background:#e3ecf8; color:#1f4a7a; }
+  .badge.suspendu, .badge.refusee { background:var(--red-pale); color:var(--red); }
+  .meta { color:var(--soft); font-size:13px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  .row input, .row select { width:auto; flex:1; min-width:160px; }
+  .details { background:var(--cream); border-radius:10px; padding:8px 12px; margin:8px 0; white-space:pre-wrap; }
+  .pics { display:flex; gap:12px; flex-wrap:wrap; margin:10px 0; }
+  .pics figure { margin:0; text-align:center; font-size:12px; color:var(--soft); }
+  .pics img { width:200px; height:250px; object-fit:cover; border-radius:12px; border:1px solid var(--line); background:#eee; display:block; }
+  .conv { max-height:320px; overflow:auto; border:1px solid var(--line); border-radius:10px; padding:8px; margin-top:8px; background:var(--cream); }
+  .conv p { margin:4px 0; }
+  .conv b { color:var(--forest); }
+  .empty { color:var(--soft); text-align:center; padding:30px 10px; }
+  .msg { padding:10px 12px; border-radius:10px; margin:10px 0; }
+  .msg.err { background:var(--red-pale); color:var(--red); }
+  .members td, .members th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); font-size:14px; }
+  .members { width:100%; border-collapse:collapse; }
+  .note { font-size:13px; color:var(--soft); }
+</style>
+</head>
+<body>
+<header>
+  <h1>✠ Alliance — Modération</h1>
+  <span class="who" id="who"></span>
+  <button type="button" id="logout" hidden>Se déconnecter</button>
+</header>
+<main id="main"><p class="empty">Chargement…</p></main>
+
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script>
+(function () {
+  'use strict';
+  const CFG = window.ALLIANCE_CONFIG || {};
+  const main = document.getElementById('main');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const when = iso => iso ? new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  if (!CFG.supabaseUrl || !CFG.supabaseKey || !window.supabase) {
+    main.innerHTML = '<div class="card"><p>Le serveur n\'est pas encore configuré : renseignez <strong>config.js</strong> (adresse et clé publique du projet Supabase).</p></div>';
+    return;
+  }
+  const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, storageKey: 'alliance-auth' } });
+  const STATUTS = { recu: 'Reçu', en_cours: "En cours d'examen", traite: 'Traité' };
+  let tab = 'signalements', names = new Map();
+
+  function fail(e) { alert((e && e.message) || 'Erreur'); }
+  async function nameOf(ids) {
+    const miss = [...new Set(ids.filter(id => id && !names.has(id)))];
+    if (miss.length) {
+      const { data } = await sb.from('profiles').select('id,prenom,ville,statut,verifie').in('id', miss);
+      (data || []).forEach(p => names.set(p.id, p));
+    }
+  }
+  const label = id => { const p = names.get(id); return p ? `${esc(p.prenom)} (${esc(p.ville)})` : '<em>compte supprimé</em>'; };
+
+  function showLogin(msg) {
+    document.getElementById('logout').hidden = true;
+    document.getElementById('who').textContent = '';
+    main.innerHTML = `<form class="card login" id="lf">
+      <h2 style="margin-top:0">Espace modération</h2>
+      <p class="note">Réservé à l'équipe désignée par Alliance. Connectez-vous avec votre compte Alliance.</p>
+      ${msg ? `<div class="msg err">${esc(msg)}</div>` : ''}
+      <label for="em">E-mail</label><input id="em" type="email" autocomplete="email" required>
+      <label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="current-password" required>
+      <p><button type="submit">Se connecter</button></p></form>`;
+    document.getElementById('lf').onsubmit = async e => {
+      e.preventDefault();
+      const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('em').value.trim(), password: document.getElementById('pw').value });
+      if (error) { showLogin('E-mail ou mot de passe incorrect.'); return; }
+      start();
+    };
+  }
+  async function start() {
+    const { data } = await sb.auth.getSession();
+    if (!data.session) { showLogin(); return; }
+    const r = await sb.rpc('est_moderateur');
+    if (r.error || !r.data) {
+      await sb.auth.signOut({ scope: 'local' });
+      showLogin("Ce compte ne fait pas partie de l'équipe de modération.");
+      return;
+    }
+    document.getElementById('who').textContent = data.session.user.email;
+    const lo = document.getElementById('logout');
+    lo.hidden = false;
+    lo.onclick = async () => { await sb.auth.signOut({ scope: 'local' }); showLogin(); };
+    render();
+  }
+  function shell(inner) {
+    main.innerHTML = `<div class="tabs" role="tablist">
+        ${[['signalements', 'Signalements'], ['verifications', 'Vérifications'], ['membres', 'Membres']].map(([k, l]) =>
+          `<button type="button" role="tab" aria-selected="${k === tab}" data-tab="${k}">${l}</button>`).join('')}
+      </div><div id="pane">${inner}</div>`;
+    main.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+  }
+  async function render() {
+    shell('<p class="empty">Chargement…</p>');
+    try {
+      if (tab === 'signalements') await renderReports();
+      else if (tab === 'verifications') await renderVerifs();
+      else await renderMembers();
+    } catch (e) { document.getElementById('pane').innerHTML = `<div class="msg err">${esc(e.message || e)}</div>`; }
+  }
+
+  /* ----- Signalements ----- */
+  let showAll = false;
+  async function renderReports() {
+    let q = sb.from('signalements').select('*').order('cree_le', { ascending: false }).limit(200);
+    if (!showAll) q = q.neq('statut', 'traite');
+    const { data, error } = await q;
+    if (error) throw error;
+    await nameOf(data.flatMap(r => [r.auteur, r.cible]));
+    const pane = document.getElementById('pane');
+    pane.innerHTML = `<label class="note" style="font-weight:400"><input type="checkbox" id="all" style="width:auto" ${showAll ? 'checked' : ''}> Afficher aussi les signalements traités</label>
+      ${data.length ? data.map(r => {
+        const cible = names.get(r.cible);
+        return `<div class="card" data-id="${r.id}">
+          <div><span class="badge ${r.statut}">${STATUTS[r.statut]}</span> <strong>${esc(r.motif)}</strong></div>
+          <div class="meta">Le ${when(r.cree_le)} · par ${label(r.auteur)} · concernant <strong>${esc(r.cible_prenom)}</strong>${cible ? ` (${esc(cible.ville)})${cible.statut === 'suspendu' ? ' <span class="badge suspendu">suspendu</span>' : ''}` : ' <em>(compte supprimé)</em>'}</div>
+          ${r.details ? `<div class="details">${esc(r.details)}</div>` : ''}
+          ${r.decision ? `<div class="meta">Décision communiquée : ${esc(r.decision)}</div>` : ''}
+          <div class="row">
+            ${r.auteur && r.cible ? '<button type="button" class="ghost" data-act="conv">Voir la conversation</button>' : ''}
+            ${r.statut === 'recu' ? '<button type="button" class="ghost" data-act="encours">Prendre en charge</button>' : ''}
+            ${cible ? `<button type="button" class="${cible.statut === 'suspendu' ? 'ghost' : 'danger'}" data-act="susp">${cible.statut === 'suspendu' ? 'Réactiver' : 'Suspendre'} ${esc(r.cible_prenom)}</button>` : ''}
+          </div>
+          ${r.statut !== 'traite' ? `<div class="row"><input data-dec placeholder="Décision communiquée à l'auteur (ex. : compte suspendu, avertissement…)" maxlength="500"><button type="button" data-act="clore">Clore</button></div>` : ''}
+          <div data-conv></div>
+        </div>`;
+      }).join('') : '<p class="empty">Aucun signalement à traiter. 🙏</p>'}`;
+    pane.querySelector('#all').onchange = e => { showAll = e.target.checked; render(); };
+    pane.querySelectorAll('.card[data-id]').forEach(card => {
+      const r = data.find(x => String(x.id) === card.dataset.id);
+      const on = (act, fn) => { const b = card.querySelector(`[data-act="${act}"]`); if (b) b.onclick = fn; };
+      on('encours', async () => { const { error } = await sb.rpc('moderer_signalement', { sid: r.id, nouveau_statut: 'en_cours', texte_decision: '' }); if (error) fail(error); else render(); });
+      on('clore', async () => {
+        const dec = card.querySelector('[data-dec]').value.trim();
+        const { error } = await sb.rpc('moderer_signalement', { sid: r.id, nouveau_statut: 'traite', texte_decision: dec });
+        if (error) fail(error); else render();
+      });
+      on('susp', async () => {
+        const c = names.get(r.cible);
+        const suspendre = c.statut !== 'suspendu';
+        if (suspendre && !confirm(`Suspendre ${r.cible_prenom} ? Ce membre ne pourra plus voir les profils ni écrire.`)) return;
+        const { error } = await sb.rpc('suspendre_membre', { membre: r.cible, suspendre });
+        if (error) { fail(error); return; }
+        names.delete(r.cible);
+        render();
+      });
+      on('conv', async () => {
+        const { data: msgs, error } = await sb.from('messages').select('de,pour,texte,cree_le')
+          .or(`and(de.eq.${r.auteur},pour.eq.${r.cible}),and(de.eq.${r.cible},pour.eq.${r.auteur})`).order('cree_le');
+        const box = card.querySelector('[data-conv]');
+        if (error) { box.innerHTML = `<div class="msg err">${esc(error.message)}</div>`; return; }
+        box.innerHTML = `<div class="conv">${msgs.length ? msgs.map(m => `<p><b>${m.de === r.auteur ? 'Auteur du signalement' : esc(r.cible_prenom)}</b> <span class="meta">${when(m.cree_le)}</span><br>${esc(m.texte)}</p>`).join('') : '<p class="meta">Aucun message échangé.</p>'}</div>`;
+      });
+    });
+  }
+
+  /* ----- Vérifications par selfie ----- */
+  async function renderVerifs() {
+    const { data, error } = await sb.from('verifications').select('*').eq('statut', 'en_attente').order('cree_le');
+    if (error) throw error;
+    const pane = document.getElementById('pane');
+    if (!data.length) { pane.innerHTML = '<p class="empty">Aucune vérification en attente.</p>'; return; }
+    const { data: profs } = await sb.from('profiles').select('id,prenom,ville,annee_naissance,photo_path').in('id', data.map(v => v.user_id));
+    const byId = new Map((profs || []).map(p => [p.id, p]));
+    const selfies = await sb.storage.from('verifications').createSignedUrls(data.map(v => v.selfie_path), 600);
+    const photoPaths = (profs || []).filter(p => p.photo_path).map(p => p.photo_path);
+    const photos = photoPaths.length ? await sb.storage.from('photos').createSignedUrls(photoPaths, 600) : { data: [] };
+    const url = (res, path) => ((res.data || []).find(x => x.path === path) || {}).signedUrl || '';
+    pane.innerHTML = `<p class="note">Comparez le selfie à la photo de profil : même personne, trois doigts levés près du visage. Le selfie est supprimé dès votre décision.</p>` +
+      data.map(v => {
+        const p = byId.get(v.user_id) || {};
+        return `<div class="card" data-u="${esc(v.user_id)}">
+          <strong>${esc(p.prenom || '?')}</strong> <span class="meta">${esc(p.ville || '')} · ${p.annee_naissance ? new Date().getFullYear() - p.annee_naissance + ' ans' : ''} · demandé le ${when(v.cree_le)}</span>
+          <div class="pics">
+            <figure><img alt="Selfie" src="${esc(url(selfies, v.selfie_path))}"><figcaption>Selfie</figcaption></figure>
+            <figure>${p.photo_path ? `<img alt="Photo de profil" src="${esc(url(photos, p.photo_path))}">` : '<div class="empty" style="width:200px">Pas de photo de profil</div>'}<figcaption>Photo de profil</figcaption></figure>
+          </div>
+          <div class="row"><button type="button" data-act="ok">Valider</button>
+            <input data-motif placeholder="Motif du refus (ex. : visage peu visible, geste absent)" maxlength="300"><button type="button" class="danger" data-act="ko">Refuser</button></div>
+        </div>`;
+      }).join('');
+    pane.querySelectorAll('.card[data-u]').forEach(card => {
+      const v = data.find(x => x.user_id === card.dataset.u);
+      const decide = async valider => {
+        const motif = card.querySelector('[data-motif]').value.trim();
+        if (!valider && !motif) { alert('Indiquez le motif du refus : il est montré au membre.'); return; }
+        const { error } = await sb.rpc('moderer_verification', { membre: v.user_id, valider, motif });
+        if (error) { fail(error); return; }
+        await sb.storage.from('verifications').remove([v.selfie_path]);
+        render();
+      };
+      card.querySelector('[data-act="ok"]').onclick = () => decide(true);
+      card.querySelector('[data-act="ko"]').onclick = () => decide(false);
+    });
+  }
+
+  /* ----- Membres ----- */
+  let search = '';
+  async function renderMembers() {
+    let q = sb.from('profiles').select('id,prenom,sexe,annee_naissance,ville,pays,verifie,statut,cree_le,vu_le').order('cree_le', { ascending: false }).limit(300);
+    if (search) q = q.or(`prenom.ilike.%${search.replace(/[%,()*]/g, '')}%,ville.ilike.%${search.replace(/[%,()*]/g, '')}%`);
+    const { data, error } = await q;
+    if (error) throw error;
+    const pane = document.getElementById('pane');
+    const total = data.length;
+    pane.innerHTML = `<div class="row" style="margin-top:0"><input id="srch" placeholder="Rechercher un prénom ou une ville" value="${esc(search)}"><button type="button" id="go">Rechercher</button></div>
+      <p class="note">${total} membre${total > 1 ? 's' : ''} affiché${total > 1 ? 's' : ''} (les plus récents d'abord).</p>
+      <div class="card" style="overflow:auto"><table class="members"><thead><tr><th>Prénom</th><th>Âge</th><th>Ville</th><th>Inscrit le</th><th>Statut</th><th></th></tr></thead><tbody>
+      ${data.map(p => `<tr data-id="${esc(p.id)}"><td>${esc(p.prenom)} ${p.sexe === 'F' ? '♀' : '♂'} ${p.verifie ? '<span class="badge">vérifié</span>' : ''}</td>
+        <td>${new Date().getFullYear() - p.annee_naissance}</td><td>${esc(p.ville)}, ${esc(p.pays)}</td><td>${when(p.cree_le)}</td>
+        <td>${p.statut === 'suspendu' ? '<span class="badge suspendu">suspendu</span>' : 'actif'}</td>
+        <td><button type="button" class="${p.statut === 'suspendu' ? 'ghost' : 'danger'}">${p.statut === 'suspendu' ? 'Réactiver' : 'Suspendre'}</button></td></tr>`).join('')}
+      </tbody></table></div>`;
+    const go = () => { search = pane.querySelector('#srch').value.trim(); render(); };
+    pane.querySelector('#go').onclick = go;
+    pane.querySelector('#srch').onkeydown = e => { if (e.key === 'Enter') go(); };
+    pane.querySelectorAll('tr[data-id] button').forEach(b => b.onclick = async () => {
+      const p = data.find(x => x.id === b.closest('tr').dataset.id);
+      const suspendre = p.statut !== 'suspendu';
+      if (suspendre && !confirm(`Suspendre ${p.prenom} ?`)) return;
+      const { error } = await sb.rpc('suspendre_membre', { membre: p.id, suspendre });
+      if (error) fail(error); else render();
+    });
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>

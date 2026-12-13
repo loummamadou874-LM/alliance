@@ -4,6 +4,10 @@ ALLIANCE — VERSION WEB ET APPLICATION INSTALLABLE
 Contenu du dossier
 ------------------
   index.html              l'application complète (une seule page)
+  config.js               le branchement sur le serveur (vide = mode démonstration)
+  server.js               le module « mode réel » (comptes, messagerie, photos…)
+  vendor/supabase.js      la bibliothèque de connexion au serveur Supabase
+  moderation.html         l'espace de l'équipe de modération
   hero-couple.jpg         la photo de l'accueil
   manifest.webmanifest    la fiche de l'application (nom, couleurs, icônes)
   sw.js                   le fonctionnement hors connexion
@@ -72,18 +76,24 @@ tester par quelques paroisses, puis passer aux magasins une fois le serveur en
 place.
 
 
-4. LIMITES DE CETTE VERSION (PROTOTYPE)
----------------------------------------
-  - Il n'y a pas encore de serveur : chaque personne voit des profils de
-    démonstration, et ses informations restent dans SON navigateur, sur SON
-    appareil. Deux personnes inscrites ne peuvent pas encore se voir ni
-    s'écrire.
-  - Vérification, signalements, appel vidéo, paiements et notifications sont
-    des démonstrations (c'est indiqué dans l'application).
-  - La politique de confidentialité est un modèle à compléter (éléments entre
-    crochets) et à faire valider par un juriste ; la déclaration auprès de la
-    CDP reste à faire avant toute collecte réelle.
+4. MODE DÉMONSTRATION ET MODE RÉEL
+-----------------------------------
+Tant que config.js est vide, l'application est en DÉMONSTRATION : profils
+fictifs, et les informations de chaque personne restent dans son navigateur.
 
-Pour un vrai lancement, il faudra ajouter : un serveur et une base de données,
-une équipe de modération, un prestataire de vérification d'identité, un
-service de visioconférence et l'envoi réel des notifications.
+Pour la rendre RÉELLEMENT fonctionnelle (vrais comptes, profils visibles entre
+membres, photos, demandes d'alliance, messagerie en direct, signalements
+traités par une équipe de modération), suivez GUIDE-SERVEUR (20 à 30 minutes,
+gratuit) : il s'agit de créer un projet Supabase, d'y coller le fichier
+supabase/schema.sql, puis de remplir config.js.
+
+Restent en démonstration même en mode réel : paiements, appel vidéo,
+invitation du témoin et notifications (e-mail ou téléphone).
+
+Avant d'ouvrir au public :
+  - la politique de confidentialité est un modèle à compléter (éléments entre
+    crochets) et à faire valider par un juriste ;
+  - la déclaration auprès de la CDP (loi 2008-12 : la religion est une donnée
+    sensible) doit être faite avant toute collecte réelle ;
+  - un service d'envoi d'e-mails (ex. Brevo) et une équipe de modération
+    doivent être en place.
