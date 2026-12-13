@@ -1,0 +1,35 @@
+{
+  "name": "Alliance — Rencontres chrétiennes",
+  "short_name": "Alliance",
+  "lang": "fr",
+  "dir": "ltr",
+  "description": "Rencontres chrétiennes en vue du mariage, ouvertes à toutes les églises.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7ead4",
+  "theme_color": "#1f5a40",
+  "categories": [
+    "lifestyle",
+    "social"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

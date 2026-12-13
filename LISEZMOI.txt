@@ -1,0 +1,89 @@
+ALLIANCE — VERSION WEB ET APPLICATION INSTALLABLE
+==================================================
+
+Contenu du dossier
+------------------
+  index.html              l'application complète (une seule page)
+  hero-couple.jpg         la photo de l'accueil
+  manifest.webmanifest    la fiche de l'application (nom, couleurs, icônes)
+  sw.js                   le fonctionnement hors connexion
+  icons/                  les icônes (écran d'accueil, onglet du navigateur)
+
+Ne renommez pas et ne séparez pas ces fichiers : ils doivent rester ensemble,
+dans le même dossier.
+
+
+1. METTRE LE SITE EN LIGNE
+--------------------------
+Le site doit être servi en HTTPS : c'est obligatoire pour l'installation sur
+téléphone et pour le fonctionnement hors connexion.
+
+Solution la plus simple (gratuite, HTTPS inclus) : Netlify Drop
+  1. Allez sur https://app.netlify.com/drop
+  2. Glissez-déposez le dossier « alliance-web » entier dans la page.
+  3. Le site est en ligne en quelques secondes, avec une adresse du type
+     https://nom-au-hasard.netlify.app (créez un compte gratuit pour la garder
+     et la renommer).
+
+Autres possibilités :
+  - GitHub Pages (gratuit) : mettre le contenu du dossier dans un dépôt,
+    puis activer Pages dans les réglages du dépôt.
+  - Votre hébergeur habituel (OVH, o2switch, etc.) : envoyer le contenu du
+    dossier par FTP dans le répertoire du site, avec un certificat HTTPS actif.
+  - Votre propre nom de domaine (ex. alliance-rencontres.sn) : il se branche
+    sur chacune de ces solutions.
+
+Le lien d'invitation (WhatsApp, « Inviter ma paroisse ») reprend
+automatiquement l'adresse du site : rien à modifier.
+
+
+2. INSTALLER L'APPLICATION SUR UN TÉLÉPHONE
+-------------------------------------------
+Une fois le site en ligne, chaque personne l'installe depuis son navigateur,
+sans passer par un magasin d'applications :
+
+  iPhone (Safari) : bouton Partager → « Sur l'écran d'accueil » → Ajouter
+  Android (Chrome) : menu ⋮ → « Installer l'application »
+  Ordinateur (Chrome, Edge) : icône d'installation dans la barre d'adresse
+
+Le bouton « Installer l'appli » de la page d'accueil (et Profil › Application)
+affiche ces instructions, ou ouvre directement la fenêtre d'installation sur
+Android. L'icône Alliance apparaît sur l'écran d'accueil, l'application s'ouvre
+en plein écran et fonctionne même sans réseau.
+
+
+3. ÊTRE PRÉSENT SUR GOOGLE PLAY ET L'APP STORE (plus tard)
+---------------------------------------------------------
+La version installable ci-dessus peut être emballée pour les magasins,
+par exemple avec PWABuilder (https://www.pwabuilder.com) : on donne l'adresse
+du site en ligne, l'outil prépare le paquet Android et le paquet iPhone.
+
+Il faut alors :
+  - un compte développeur Google Play (frais d'inscription unique, environ 25 $)
+  - un compte Apple Developer (abonnement annuel, environ 99 $ ; montants à
+    vérifier au moment de l'inscription)
+  - une politique de confidentialité en ligne, validée (voir l'application)
+  - passer la vérification de chaque magasin. Apple refuse souvent une
+    application qui n'est qu'un site « emballé » : il faudra des fonctions
+    réelles (comptes, messagerie entre vrais membres, notifications).
+
+Conseil : publier d'abord la version web installable (étapes 1 et 2), la faire
+tester par quelques paroisses, puis passer aux magasins une fois le serveur en
+place.
+
+
+4. LIMITES DE CETTE VERSION (PROTOTYPE)
+---------------------------------------
+  - Il n'y a pas encore de serveur : chaque personne voit des profils de
+    démonstration, et ses informations restent dans SON navigateur, sur SON
+    appareil. Deux personnes inscrites ne peuvent pas encore se voir ni
+    s'écrire.
+  - Vérification, signalements, appel vidéo, paiements et notifications sont
+    des démonstrations (c'est indiqué dans l'application).
+  - La politique de confidentialité est un modèle à compléter (éléments entre
+    crochets) et à faire valider par un juriste ; la déclaration auprès de la
+    CDP reste à faire avant toute collecte réelle.
+
+Pour un vrai lancement, il faudra ajouter : un serveur et une base de données,
+une équipe de modération, un prestataire de vérification d'identité, un
+service de visioconférence et l'envoi réel des notifications.
