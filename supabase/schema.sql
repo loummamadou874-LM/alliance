@@ -168,14 +168,19 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.blocages b where b.auteur = proprio and b.cible = auth.uid());
 $$;
 
+-- Ne répond que si la personne connectée est l'une des deux parties (sinon : faux),
+-- pour qu'un membre ne puisse pas sonder les blocages entre deux autres personnes.
 create or replace function public.bloque_entre(a uuid, b uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.blocages x where (x.auteur = a and x.cible = b) or (x.auteur = b and x.cible = a));
+  select auth.uid() in (a, b)
+     and exists (select 1 from public.blocages x where (x.auteur = a and x.cible = b) or (x.auteur = b and x.cible = a));
 $$;
 
+-- Même principe : impossible de savoir si deux autres membres sont en alliance.
 create or replace function public.en_alliance(a uuid, b uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.demandes d where d.statut = 'acceptee'
+  select auth.uid() in (a, b)
+     and exists (select 1 from public.demandes d where d.statut = 'acceptee'
                  and ((d.de = a and d.pour = b) or (d.de = b and d.pour = a)));
 $$;
 
@@ -483,8 +488,10 @@ language sql stable security definer set search_path = '' as $$
       from public.profiles p
      where p.statut = 'actif' and p.visibilite <> 'pause' and p.sexe = p_sexe and p.lat is not null and p.lng is not null
   )
-  select array_agg((select count(*) from m where r >= 5000 or m.km <= r)::integer order by i)
-    from unnest(p_rayons) with ordinality as t(r, i);
+  -- rayon minimal 25 km et 10 rayons au plus : impossible de localiser finement un membre
+  select array_agg((select count(*) from m where r >= 5000 or m.km <= greatest(r, 25))::integer order by i)
+    from unnest(p_rayons) with ordinality as t(r, i)
+   where i <= 10;
 $$;
 
 -- Supprimer définitivement son compte (les photos sont effacées par le site juste avant).
