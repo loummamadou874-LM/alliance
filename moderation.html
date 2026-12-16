@@ -47,6 +47,24 @@
   .members td, .members th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); font-size:14px; }
   .members { width:100%; border-collapse:collapse; }
   .note { font-size:13px; color:var(--soft); }
+  .members td:last-child { white-space:nowrap; text-align:right; }
+  .members td:last-child button + button { margin-left:6px; }
+  dialog.fiche { border:0; border-radius:16px; padding:0; width:min(720px, 94vw); max-height:90vh; color:var(--ink); box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  dialog.fiche::backdrop { background:rgba(20,24,22,.45); }
+  dialog.fiche[open] { display:flex; flex-direction:column; overflow:hidden; }
+  .fiche .fhead, .fiche .ffoot { flex:none; }
+  .fiche .fhead { display:flex; gap:18px; align-items:flex-start; padding:22px 22px 14px; border-bottom:1px solid var(--line); }
+  .fiche .fhead img, .fiche .fhead .nophoto { width:140px; height:175px; object-fit:cover; border-radius:12px; background:#eee; flex:none; }
+  .fiche .fhead .nophoto { display:flex; align-items:center; justify-content:center; color:var(--soft); font-size:12px; text-align:center; padding:8px; }
+  .fiche .fhead h2 { margin:0 0 4px; font-size:22px; }
+  .fiche .fbody { padding:6px 22px 8px; overflow:auto; flex:1; min-height:0; }
+  .fiche dl { display:grid; grid-template-columns:200px 1fr; margin:0; }
+  .fiche dt, .fiche dd { margin:0; padding:9px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .fiche dt { color:var(--soft); padding-right:12px; }
+  .fiche dd { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .fiche h3 { font-size:13px; color:var(--soft); margin:18px 0 2px; font-weight:600; }
+  .fiche .ffoot { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; padding:14px 22px 20px; border-top:1px solid var(--line); }
+  @media (max-width:560px) { .fiche dl { grid-template-columns:1fr; } .fiche dt { border-bottom:0; padding-bottom:0; } .fiche .fhead { flex-direction:column; } }
 </style>
 </head>
 <body>
@@ -242,18 +260,90 @@
       ${data.map(p => `<tr data-id="${esc(p.id)}"><td>${esc(p.prenom)} ${p.sexe === 'F' ? '♀' : '♂'} ${p.verifie ? '<span class="badge">vérifié</span>' : ''}</td>
         <td>${new Date().getFullYear() - p.annee_naissance}</td><td>${esc(p.ville)}, ${esc(p.pays)}</td><td>${when(p.cree_le)}</td>
         <td>${p.statut === 'suspendu' ? '<span class="badge suspendu">suspendu</span>' : 'actif'}</td>
-        <td><button type="button" class="${p.statut === 'suspendu' ? 'ghost' : 'danger'}">${p.statut === 'suspendu' ? 'Réactiver' : 'Suspendre'}</button></td></tr>`).join('')}
+        <td><button type="button" class="ghost" data-act="fiche">Voir la fiche</button><button type="button" data-act="statut" class="${p.statut === 'suspendu' ? 'ghost' : 'danger'}">${p.statut === 'suspendu' ? 'Réactiver' : 'Suspendre'}</button></td></tr>`).join('')}
       </tbody></table></div>`;
     const go = () => { search = pane.querySelector('#srch').value.trim(); render(); };
     pane.querySelector('#go').onclick = go;
     pane.querySelector('#srch').onkeydown = e => { if (e.key === 'Enter') go(); };
-    pane.querySelectorAll('tr[data-id] button').forEach(b => b.onclick = async () => {
+    pane.querySelectorAll('tr[data-id] button[data-act="statut"]').forEach(b => b.onclick = async () => {
       const p = data.find(x => x.id === b.closest('tr').dataset.id);
-      const suspendre = p.statut !== 'suspendu';
-      if (suspendre && !confirm(`Suspendre ${p.prenom} ?`)) return;
-      const { error } = await sb.rpc('suspendre_membre', { membre: p.id, suspendre });
-      if (error) fail(error); else render();
+      if (await changerStatut(p)) render();
     });
+    pane.querySelectorAll('tr[data-id] button[data-act="fiche"]').forEach(b => b.onclick = () => openFiche(b.closest('tr').dataset.id, b));
+  }
+
+  async function changerStatut(p) {
+    const suspendre = p.statut !== 'suspendu';
+    if (suspendre && !confirm(`Suspendre ${p.prenom} ?`)) return false;
+    const { error } = await sb.rpc('suspendre_membre', { membre: p.id, suspendre });
+    if (error) { fail(error); return false; }
+    return true;
+  }
+
+  /* ----- Fiche complète d'un membre (lecture seule, réservée à la modération) ----- */
+  const LIB = {
+    situation: { celib: 'Célibataire, jamais marié(e)', veuf: 'Veuf / veuve', divorce: 'Divorcé(e)' },
+    enfants: { oui: 'Oui, absolument', dieu: 'Oui, si Dieu le veut', nsp: 'Je ne sais pas encore', non: 'Non' },
+    qualites: { priere: 'Personne de prière', parole: 'Amoureux(se) de la Parole', service: "Engagé(e) dans l'Église", louange: 'Passionné(e) de louange', famille: 'Tourné(e) vers la famille', actif: 'Dynamique et sportif(ve)' },
+    motivations: { foyer: 'Fonder un foyer chrétien', epoux: 'Trouver son époux ou son épouse pour la vie', foi: 'Partager sa foi au quotidien', guide: 'Se laisser guider par Dieu dans une rencontre', nouveau: 'Recommencer après un veuvage ou une épreuve' },
+    visibilite: { active: 'Visible par tous les membres', pause: 'En pause (visible seulement des personnes déjà en lien)', discussion: 'Visible, mais ne reçoit plus de nouvelles demandes' }
+  };
+  const liste = (arr, map) => (arr || []).map(v => (map && map[v]) || v).join(', ');
+  let ficheDlg = null;
+
+  async function openFiche(id, retour) {
+    const [{ data: p, error }, sig] = await Promise.all([
+      sb.from('profiles').select('id,prenom,sexe,annee_naissance,ville,pays,metier,etudes,situation,enfants,pratique,bapteme,eglise,eglise_ville,verset,bio,qualites,motivations,centres_interet,fume,temoin_nom,temoin_lien,photo_path,photo_privee,visibilite,verifie,statut,cree_le,vu_le').eq('id', id).maybeSingle(),
+      sb.from('signalements').select('id', { count: 'exact', head: true }).eq('cible', id)
+    ]);
+    if (error) { fail(error); return; }
+    if (!p) { fail({ message: 'Ce compte a été supprimé.' }); return; }
+    let photo = '';
+    if (p.photo_path) {
+      const r = await sb.storage.from('photos').createSignedUrl(p.photo_path, 300);
+      if (!r.error && r.data) photo = r.data.signedUrl;
+    }
+    const age = new Date().getFullYear() - p.annee_naissance;
+    const ligne = (t, v) => (v == null || v === '' ? '' : `<dt>${esc(t)}</dt><dd>${esc(v)}</dd>`);
+    const nbSig = sig && !sig.error ? (sig.count || 0) : null;
+
+    if (!ficheDlg) {
+      ficheDlg = document.createElement('dialog');
+      ficheDlg.className = 'fiche';
+      ficheDlg.setAttribute('aria-labelledby', 'fiche-titre');
+      document.body.appendChild(ficheDlg);
+      ficheDlg.addEventListener('close', () => { ficheDlg.innerHTML = ''; if (ficheDlg._retour) ficheDlg._retour.focus(); });
+    }
+    ficheDlg._retour = retour || null;
+    ficheDlg.innerHTML = `
+      <div class="fhead">
+        ${photo ? `<img alt="Photo de profil de ${esc(p.prenom)}" src="${esc(photo)}">` : `<div class="nophoto">${p.photo_path ? 'Photo introuvable' : 'Pas de photo de profil'}</div>`}
+        <div>
+          <h2 id="fiche-titre">${esc(p.prenom)}, ${age} ans</h2>
+          <p class="meta" style="margin:0">${p.sexe === 'F' ? 'Femme' : 'Homme'}, ${esc(p.ville)}${p.pays ? ', ' + esc(p.pays) : ''}</p>
+          <p style="margin:10px 0 0">${p.statut === 'suspendu' ? '<span class="badge suspendu">suspendu</span>' : '<span class="badge">actif</span>'} ${p.verifie ? '<span class="badge">vérifié</span>' : '<span class="meta">non vérifié</span>'}</p>
+          <p class="meta" style="margin:10px 0 0">Inscrit le ${esc(when(p.cree_le))}<br>Dernière visite le ${esc(when(p.vu_le))}${nbSig != null ? `<br>${nbSig} signalement${nbSig > 1 ? 's' : ''} le concernant` : ''}</p>
+        </div>
+      </div>
+      <div class="fbody">
+        <h3>Foi</h3>
+        <dl>${ligne('Église', [p.eglise, p.eglise_ville].filter(Boolean).join(', '))}${ligne('Pratique', p.pratique)}${ligne('Baptême', p.bapteme)}${ligne('Verset de cœur', p.verset)}${ligne('Témoin spirituel', [p.temoin_nom, p.temoin_lien].filter(Boolean).join(', '))}</dl>
+        <h3>Vie et projet</h3>
+        <dl>${ligne('Situation', LIB.situation[p.situation] || p.situation)}${ligne('Souhaite des enfants', LIB.enfants[p.enfants] || p.enfants)}${ligne('Métier', p.metier)}${ligne('Études', p.etudes)}${ligne('Tabac', p.fume)}${ligne('Qualités', liste(p.qualites, LIB.qualites))}${ligne('Motivations', liste(p.motivations, LIB.motivations))}${ligne("Centres d'intérêt", liste(p.centres_interet))}${ligne('Présentation', p.bio)}</dl>
+        <h3>Réglages</h3>
+        <dl>${ligne('Visibilité', LIB.visibilite[p.visibilite] || p.visibilite)}${ligne('Photo', p.photo_privee ? 'Privée (montrée seulement après une alliance)' : 'Visible des membres')}</dl>
+        <p class="note" style="margin:14px 0 6px">Données personnelles et sensibles (convictions religieuses). Consultez cette fiche uniquement pour traiter un signalement, une vérification ou une demande du membre. Ne copiez ni ne partagez ces informations.</p>
+      </div>
+      <div class="ffoot">
+        <button type="button" data-act="statut" class="${p.statut === 'suspendu' ? 'ghost' : 'danger'}">${p.statut === 'suspendu' ? 'Réactiver' : 'Suspendre'} ${esc(p.prenom)}</button>
+        <button type="button" data-act="fermer">Fermer</button>
+      </div>`;
+    ficheDlg.querySelector('[data-act="fermer"]').onclick = () => ficheDlg.close();
+    ficheDlg.querySelector('[data-act="statut"]').onclick = async () => {
+      if (await changerStatut(p)) { ficheDlg._retour = null; ficheDlg.close(); render(); }
+    };
+    ficheDlg.showModal();
+    ficheDlg.querySelector('[data-act="fermer"]').focus();
   }
 
   start();
